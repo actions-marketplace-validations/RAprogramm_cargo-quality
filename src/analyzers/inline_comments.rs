@@ -7,7 +7,10 @@
 //! bodies, which violate the documentation standards. All explanations should
 //! be in doc comments (`///`), specifically in the `# Notes` section.
 
-use std::collections::{BTreeMap, HashSet};
+use std::{
+    collections::{BTreeMap, HashSet},
+    mem::take
+};
 
 use masterror::AppResult;
 use proc_macro2::Span;
@@ -20,7 +23,10 @@ use super::{
     line_deletion_range, line_offsets,
     visitor::{FunctionVisitor, ItemCheckers, SourceView}
 };
-use crate::analyzer::{AnalysisResult, Analyzer, Fix, Issue, Suggestion, TextEdit};
+use crate::{
+    analyzer::{AnalysisResult, Analyzer, Fix, Issue, Suggestion, TextEdit},
+    analyzers::multiline_literal_lines
+};
 
 /// Maximum width of generated doc comment lines, matching the format profile.
 const DOC_WIDTH: usize = 80;
@@ -83,29 +89,21 @@ impl InlineCommentsAnalyzer {
         excluded: &HashSet<usize>
     ) -> Vec<Issue> {
         let mut issues = Vec::new();
-
         if start_line >= end_line {
             return issues;
         }
-
         for line_num in start_line..end_line {
             if excluded.contains(&line_num) {
                 continue;
             }
-
             let idx = line_num.saturating_sub(1);
-
             let Some(line) = lines.get(idx) else {
                 continue;
             };
-
             let trimmed = line.trim();
-
             if trimmed.starts_with("//") && !trimmed.starts_with("///") {
                 let comment_text = trimmed.trim_start_matches("//").trim();
-
                 let code_line = Self::find_related_code_line(lines, idx);
-
                 let suggestion = if let Some((_code_idx, code)) = code_line {
                     format!(
                         "Move to doc block # Notes section:\n/// - {} - `{}`",
@@ -115,7 +113,6 @@ impl InlineCommentsAnalyzer {
                 } else {
                     format!("Move to doc block # Notes section:\n/// - {}", comment_text)
                 };
-
                 issues.push(Issue::new(
                     line_num,
                     1,
@@ -124,7 +121,6 @@ impl InlineCommentsAnalyzer {
                 ));
             }
         }
-
         issues
     }
 
@@ -146,16 +142,13 @@ impl InlineCommentsAnalyzer {
     ) -> Option<(usize, &'a str)> {
         for (offset, line) in lines.iter().enumerate().skip(comment_idx + 1) {
             let trimmed = line.trim();
-
             if trimmed.is_empty() || trimmed.starts_with("//") {
                 continue;
             }
-
             if !trimmed.starts_with('}') {
                 return Some((offset, line));
             }
         }
-
         None
     }
 
@@ -169,7 +162,6 @@ impl InlineCommentsAnalyzer {
         let span = func.block.span();
         let start_line = span.start().line;
         let end_line = span.end().line;
-
         Self::check_block(start_line, end_line, lines, excluded)
     }
 
@@ -185,17 +177,14 @@ impl InlineCommentsAnalyzer {
         excluded: &HashSet<usize>
     ) -> Vec<Issue> {
         let mut issues = Vec::new();
-
         for item in &impl_block.items {
             if let ImplItem::Fn(method) = item {
                 let span = method.block.span();
                 let start_line = span.start().line;
                 let end_line = span.end().line;
-
                 issues.extend(Self::check_block(start_line, end_line, lines, excluded));
             }
         }
-
         issues
     }
 }
@@ -393,7 +382,7 @@ fn comment_paragraphs(comment_lines: &[usize], lines: &[&str]) -> Vec<String> {
             .map_or("", |line| comment_text(line));
         let adjacent = prev.is_some_and(|previous| line_num == previous + 1);
         if (!adjacent || text.is_empty()) && !current.is_empty() {
-            paragraphs.push(std::mem::take(&mut current));
+            paragraphs.push(take(&mut current));
         }
         if !text.is_empty() {
             if !current.is_empty() {
@@ -546,7 +535,7 @@ impl Analyzer for InlineCommentsAnalyzer {
 
     fn analyze(&self, ast: &File, content: &str) -> AppResult<AnalysisResult> {
         let lines: Vec<&str> = content.lines().collect();
-        let excluded = crate::analyzers::multiline_literal_lines(ast);
+        let excluded = multiline_literal_lines(ast);
         let mut visitor = FunctionVisitor {
             issues:   Vec::new(),
             source:   SourceView {
@@ -560,7 +549,6 @@ impl Analyzer for InlineCommentsAnalyzer {
         };
         visitor.visit_file(ast);
         let fixable_count = visitor.issues.len();
-
         Ok(AnalysisResult {
             issues: visitor.issues,
             fixable_count
@@ -569,7 +557,7 @@ impl Analyzer for InlineCommentsAnalyzer {
 
     fn suggestions(&self, ast: &File, content: &str) -> AppResult<Vec<Suggestion>> {
         let lines: Vec<&str> = content.lines().collect();
-        let excluded = crate::analyzers::multiline_literal_lines(ast);
+        let excluded = multiline_literal_lines(ast);
         let mut collector = FnSiteCollector {
             sites: Vec::new()
         };
@@ -623,6 +611,7 @@ impl Default for InlineCommentsAnalyzer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixer::apply_suggestions;
 
     #[test]
     fn test_analyzer_name() {
@@ -636,7 +625,6 @@ mod tests {
         let content =
             "fn f() {\n    let s = \"first\n// not a comment\nlast\";\n    let _ = s;\n}";
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 0);
     }
@@ -650,7 +638,6 @@ mod tests {
     let y = 2;
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 1);
         assert!(
@@ -670,7 +657,6 @@ mod tests {
     let y = 2;
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 0);
     }
@@ -683,7 +669,6 @@ mod tests {
     let y = 2;
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 0);
     }
@@ -700,7 +685,6 @@ mod tests {
     write(y);
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 3);
     }
@@ -713,7 +697,6 @@ mod tests {
     let sum = a + b;
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 1);
         assert!(
@@ -742,7 +725,6 @@ impl Foo {
     }
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 1);
         assert!(result.issues[0].diagnostic.message.contains("Process data"));
@@ -765,7 +747,6 @@ impl Foo {
     }
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 2);
     }
@@ -778,7 +759,6 @@ impl Foo {
     let x = 1;
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.fixable_count, 1);
         assert!(result.issues[0].fix.is_available());
@@ -788,7 +768,7 @@ impl Foo {
         let analyzer = InlineCommentsAnalyzer::new();
         let code = syn::parse_str(content).unwrap();
         let suggestions = analyzer.suggestions(&code, content).unwrap();
-        crate::fixer::apply_suggestions(content, &suggestions)
+        apply_suggestions(content, &suggestions)
     }
 
     #[test]
@@ -824,7 +804,16 @@ impl Foo {
             apply("fn main() {\n    // read\n    let x = 1;\n    // write\n    let y = 2;\n}");
         assert_eq!(
             fixed,
-            "/// # Notes\n///\n/// - read\n/// - write\nfn main() {\n    let x = 1;\n    let y = 2;\n}"
+            concat!(
+                "/// # Notes\n",
+                "///\n",
+                "/// - read\n",
+                "/// - write\n",
+                "fn main() {\n",
+                "    let x = 1;\n",
+                "    let y = 2;\n",
+                "}"
+            )
         );
     }
 
@@ -833,37 +822,114 @@ impl Foo {
         let fixed = apply("/// Does things.\nfn main() {\n    // Comment\n    let x = 1;\n}");
         assert_eq!(
             fixed,
-            "/// Does things.\n///\n/// # Notes\n///\n/// - Comment\nfn main() {\n    let x = 1;\n}"
+            concat!(
+                "/// Does things.\n",
+                "///\n",
+                "/// # Notes\n",
+                "///\n",
+                "/// - Comment\n",
+                "fn main() {\n",
+                "    let x = 1;\n",
+                "}"
+            )
         );
     }
 
     #[test]
     fn test_fix_appends_to_existing_notes_section() {
-        let content = "/// Does things.\n///\n/// # Notes\n///\n/// - existing\nfn main() {\n    // Comment\n    let x = 1;\n}";
+        let content = concat!(
+            "/// Does things.\n",
+            "///\n",
+            "/// # Notes\n",
+            "///\n",
+            "/// - existing\n",
+            "fn main() {\n",
+            "    // Comment\n",
+            "    let x = 1;\n",
+            "}"
+        );
         let fixed = apply(content);
         assert_eq!(
             fixed,
-            "/// Does things.\n///\n/// # Notes\n///\n/// - existing\n/// - Comment\nfn main() {\n    let x = 1;\n}"
+            concat!(
+                "/// Does things.\n",
+                "///\n",
+                "/// # Notes\n",
+                "///\n",
+                "/// - existing\n",
+                "/// - Comment\n",
+                "fn main() {\n",
+                "    let x = 1;\n",
+                "}"
+            )
         );
     }
 
     #[test]
     fn test_fix_keeps_notes_before_following_heading() {
-        let content = "/// Does things.\n///\n/// # Notes\n///\n/// - existing\n///\n/// # Errors\n///\n/// - never\nfn main() {\n    // Comment\n    let x = 1;\n}";
+        let content = concat!(
+            "/// Does things.\n",
+            "///\n",
+            "/// # Notes\n",
+            "///\n",
+            "/// - existing\n",
+            "///\n",
+            "/// # Errors\n",
+            "///\n",
+            "/// - never\n",
+            "fn main() {\n",
+            "    // Comment\n",
+            "    let x = 1;\n",
+            "}"
+        );
         let fixed = apply(content);
         assert_eq!(
             fixed,
-            "/// Does things.\n///\n/// # Notes\n///\n/// - existing\n/// - Comment\n///\n/// # Errors\n///\n/// - never\nfn main() {\n    let x = 1;\n}"
+            concat!(
+                "/// Does things.\n",
+                "///\n",
+                "/// # Notes\n",
+                "///\n",
+                "/// - existing\n",
+                "/// - Comment\n",
+                "///\n",
+                "/// # Errors\n",
+                "///\n",
+                "/// - never\n",
+                "fn main() {\n",
+                "    let x = 1;\n",
+                "}"
+            )
         );
     }
 
     #[test]
     fn test_fix_indents_method_doc_block() {
-        let content = "struct Foo;\n\nimpl Foo {\n    fn method(&self) {\n        // Process data\n        let x = 1;\n    }\n}";
+        let content = concat!(
+            "struct Foo;\n",
+            "\n",
+            "impl Foo {\n",
+            "    fn method(&self) {\n",
+            "        // Process data\n",
+            "        let x = 1;\n",
+            "    }\n",
+            "}"
+        );
         let fixed = apply(content);
         assert_eq!(
             fixed,
-            "struct Foo;\n\nimpl Foo {\n    /// # Notes\n    ///\n    /// - Process data\n    fn method(&self) {\n        let x = 1;\n    }\n}"
+            concat!(
+                "struct Foo;\n",
+                "\n",
+                "impl Foo {\n",
+                "    /// # Notes\n",
+                "    ///\n",
+                "    /// - Process data\n",
+                "    fn method(&self) {\n",
+                "        let x = 1;\n",
+                "    }\n",
+                "}"
+            )
         );
     }
 
@@ -879,11 +945,29 @@ impl Foo {
 
     #[test]
     fn test_fix_targets_nested_function() {
-        let content = "fn outer() {\n    fn inner() {\n        // nested\n        let x = 1;\n    }\n    inner();\n}";
+        let content = concat!(
+            "fn outer() {\n",
+            "    fn inner() {\n",
+            "        // nested\n",
+            "        let x = 1;\n",
+            "    }\n",
+            "    inner();\n",
+            "}"
+        );
         let fixed = apply(content);
         assert_eq!(
             fixed,
-            "fn outer() {\n    /// # Notes\n    ///\n    /// - nested\n    fn inner() {\n        let x = 1;\n    }\n    inner();\n}"
+            concat!(
+                "fn outer() {\n",
+                "    /// # Notes\n",
+                "    ///\n",
+                "    /// - nested\n",
+                "    fn inner() {\n",
+                "        let x = 1;\n",
+                "    }\n",
+                "    inner();\n",
+                "}"
+            )
         );
     }
 
@@ -911,7 +995,16 @@ impl Foo {
         );
         let fixed = apply(&content);
         let expected = format!(
-            "/// # Notes\n///\n/// - {long}\n///   {long}\n///   {long}\nfn main() {{\n    let x = 1;\n}}",
+            concat!(
+                "/// # Notes\n",
+                "///\n",
+                "/// - {long}\n",
+                "///   {long}\n",
+                "///   {long}\n",
+                "fn main() {{\n",
+                "    let x = 1;\n",
+                "}}"
+            ),
             long = long
         );
         assert_eq!(fixed, expected);
@@ -931,7 +1024,6 @@ impl Foo {
     // Final comment
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 1);
     }
@@ -944,7 +1036,6 @@ impl Foo {
     let x = 1;
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 1);
     }
@@ -957,7 +1048,6 @@ impl Foo {
     let x = 1;
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 0);
     }
@@ -972,7 +1062,6 @@ impl Foo {
     }
 }"#;
         let code = syn::parse_str(content).unwrap();
-
         let result = analyzer.analyze(&code, content).unwrap();
         assert_eq!(result.issues.len(), 1);
     }

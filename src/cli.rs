@@ -6,6 +6,8 @@
 //! Defines the CLI structure for cargo-quality with support for check, fix,
 //! and format subcommands. Uses clap derive macros for argument parsing.
 
+use std::env::args;
+
 use clap::{Parser, Subcommand};
 
 /// Quality analysis and fixes for Rust code.
@@ -123,6 +125,191 @@ pub enum Command {
         /// Apply fixes automatically
         #[arg(long)]
         fix: bool
+    },
+
+    /// Split large Rust files into submodules
+    Split {
+        /// Path to file or directory to analyze
+        path: String,
+
+        /// Maximum lines per module file; defaults to config
+        #[arg(long)]
+        max_lines: Option<usize>,
+
+        /// Maximum lines per impl block; defaults to config
+        #[arg(long)]
+        max_impl_lines: Option<usize>,
+
+        /// Maximum lines per individual item in incremental splits
+        #[arg(long)]
+        max_item_lines: Option<usize>,
+
+        /// Minimum number of items in generated modules
+        #[arg(long)]
+        min_items_per_module: Option<usize>,
+
+        /// Module name template with {type} and {kind} placeholders
+        #[arg(long)]
+        module_name_template: Option<String>,
+
+        /// Regex patterns for items that must stay in one module
+        #[arg(long = "keep-together", value_name = "REGEX")]
+        keep_together: Vec<String>,
+
+        /// Regex patterns for items excluded from splitting
+        #[arg(long = "exclude-pattern", value_name = "REGEX")]
+        exclude_patterns: Vec<String>,
+
+        /// Clustering strategy: one-per-file, type-centric, call-graph, hybrid
+        #[arg(
+            long,
+            value_parser = ["one-per-file", "type-centric", "call-graph", "hybrid"]
+        )]
+        strategy: Option<String>,
+
+        /// Use snake_case for module names; pass false to disable
+        #[arg(long, num_args = 0..=1, default_missing_value = "true")]
+        snake_case: Option<bool>,
+
+        /// Run cargo check after split; pass false to disable
+        #[arg(long, num_args = 0..=1, default_missing_value = "true")]
+        verify: Option<bool>,
+
+        /// Dry run - show what would be done without writing
+        #[arg(short, long)]
+        dry_run: bool,
+
+        /// Recursively split all large files in directory
+        #[arg(short, long)]
+        recursive: bool,
+
+        /// Use pure code lines for thresholds; pass false to disable
+        #[arg(long, num_args = 0..=1, default_missing_value = "true")]
+        pure_lines: Option<bool>,
+
+        /// Configuration file path
+        #[arg(short, long)]
+        config: Option<String>
+    },
+
+    /// Watch directory for changes and auto-split large files
+    Watch {
+        /// Path to watch (default: current directory)
+        #[arg(default_value = ".")]
+        path: String,
+
+        /// Maximum lines per module file; defaults to config
+        #[arg(long)]
+        max_lines: Option<usize>,
+
+        /// Maximum lines per impl block; defaults to config
+        #[arg(long)]
+        max_impl_lines: Option<usize>,
+
+        /// Maximum lines per individual item before considering a split
+        #[arg(long)]
+        max_item_lines: Option<usize>,
+
+        /// Minimum number of items in a generated module
+        #[arg(long)]
+        min_items_per_module: Option<usize>,
+
+        /// Module name template with {type}, {kind}, and {group} placeholders
+        #[arg(long)]
+        module_name_template: Option<String>,
+
+        /// Regular expression for items that must stay in one module
+        #[arg(long, value_name = "REGEX")]
+        keep_together: Vec<String>,
+
+        /// Regular expression for items excluded from splitting
+        #[arg(long = "exclude-pattern", value_name = "REGEX")]
+        exclude_patterns: Vec<String>,
+
+        /// Clustering strategy: one-per-file, type-centric, call-graph, hybrid
+        #[arg(
+            long,
+            value_parser = ["one-per-file", "type-centric", "call-graph", "hybrid"]
+        )]
+        strategy: Option<String>,
+
+        /// Use snake_case for module names; pass false to disable
+        #[arg(long, num_args = 0..=1, default_missing_value = "true")]
+        snake_case: Option<bool>,
+
+        /// Run cargo check after split; pass false to disable
+        #[arg(long, num_args = 0..=1, default_missing_value = "true")]
+        verify: Option<bool>,
+
+        /// Debounce duration in milliseconds
+        #[arg(long, default_value = "500")]
+        debounce_ms: u64,
+
+        /// Watch non-recursively
+        #[arg(long)]
+        no_recursive: bool,
+
+        /// Configuration file path
+        #[arg(short, long)]
+        config: Option<String>,
+
+        /// Use pure code lines for thresholds; pass false to disable
+        #[arg(long, num_args = 0..=1, default_missing_value = "true")]
+        pure_lines: Option<bool>
+    },
+
+    /// Count pure code lines (excluding tests, docs, imports, blanks)
+    Lines {
+        /// Path to analyze (default: current directory)
+        #[arg(default_value = ".")]
+        path: String,
+
+        /// Include documentation lines in count
+        #[arg(long, default_value_t = false)]
+        include_docs: bool,
+
+        /// Include test lines in count
+        #[arg(long, default_value_t = false)]
+        include_tests: bool,
+
+        /// Include import lines in count
+        #[arg(long, default_value_t = false)]
+        include_imports: bool,
+
+        /// Include module declarations in count
+        #[arg(long, default_value_t = false)]
+        include_mods: bool,
+
+        /// Include blank lines in count
+        #[arg(long, default_value_t = false)]
+        include_blanks: bool,
+
+        /// Minimum total lines required for a file to be listed
+        #[arg(long, default_value_t = 0)]
+        min_lines: usize,
+
+        /// Sort order: path, total, pure
+        #[arg(long, default_value = "path", value_parser = ["path", "total", "pure"])]
+        sort: String,
+
+        /// Output format: text, json
+        #[arg(long, default_value = "text", value_parser = ["text", "json"])]
+        format: String
+    },
+
+    /// Cut a release: local checks, version bump, commit and push
+    Release {
+        /// Version bump: patch, minor, major, or an explicit X.Y.Z
+        #[arg(default_value = "patch")]
+        bump: String,
+
+        /// Print the release plan without changing anything
+        #[arg(short, long)]
+        dry_run: bool,
+
+        /// Skip local quality gates (CI runs the full suite)
+        #[arg(long)]
+        skip_checks: bool
     }
 }
 
@@ -134,7 +321,8 @@ pub enum Shell {
     Fish,
     Zsh,
     PowerShell,
-    Elvish
+    Elvish,
+    Nushell
 }
 
 impl QualityArgs {
@@ -146,9 +334,12 @@ impl QualityArgs {
     /// # Returns
     ///
     /// Parsed `QualityArgs` with selected subcommand
+    ///
+    /// # Notes
+    ///
+    /// - cargo passes "qual" as first arg when running `cargo qual`
     pub fn parse_args() -> Self {
-        let mut args: Vec<String> = std::env::args().collect();
-        // cargo passes "qual" as first arg when running `cargo qual`
+        let mut args: Vec<String> = args().collect();
         if args.len() > 1 && args[1] == "qual" {
             args.remove(1);
         }
@@ -408,6 +599,140 @@ mod tests {
                 assert!(!color);
             }
             _ => panic!("Expected Check command")
+        }
+    }
+
+    #[test]
+    fn test_cli_parsing_lines_defaults() {
+        let args = QualityArgs::parse_from(["cargo-qual", "lines"]);
+        match args.command {
+            Command::Lines {
+                path,
+                min_lines,
+                sort,
+                format,
+                ..
+            } => {
+                assert_eq!(path, ".");
+                assert_eq!(min_lines, 0);
+                assert_eq!(sort, "path");
+                assert_eq!(format, "text");
+            }
+            _ => panic!("Expected Lines command")
+        }
+    }
+
+    #[test]
+    fn test_cli_parsing_split_overrides_are_optional() {
+        let args = QualityArgs::parse_from([
+            "cargo-qual",
+            "split",
+            "src",
+            "--max-lines",
+            "5",
+            "--max-item-lines",
+            "20",
+            "--min-items-per-module",
+            "2",
+            "--module-name-template",
+            "{type}_{kind}",
+            "--keep-together",
+            "Foo",
+            "--exclude-pattern",
+            "Bar",
+            "--strategy",
+            "one-per-file",
+            "--verify=false",
+            "--pure-lines=true"
+        ]);
+        match args.command {
+            Command::Split {
+                path,
+                max_lines,
+                max_item_lines,
+                min_items_per_module,
+                module_name_template,
+                keep_together,
+                exclude_patterns,
+                strategy,
+                verify,
+                pure_lines,
+                ..
+            } => {
+                assert_eq!(path, "src");
+                assert_eq!(max_lines, Some(5));
+                assert_eq!(max_item_lines, Some(20));
+                assert_eq!(min_items_per_module, Some(2));
+                assert_eq!(module_name_template, Some("{type}_{kind}".to_string()));
+                assert_eq!(keep_together, vec!["Foo".to_string()]);
+                assert_eq!(exclude_patterns, vec!["Bar".to_string()]);
+                assert_eq!(strategy, Some("one-per-file".to_string()));
+                assert_eq!(verify, Some(false));
+                assert_eq!(pure_lines, Some(true));
+            }
+            _ => panic!("Expected Split command")
+        }
+    }
+
+    #[test]
+    fn test_cli_parsing_split_defaults_delegate_to_config() {
+        let args = QualityArgs::parse_from(["cargo-qual", "split", "src"]);
+        match args.command {
+            Command::Split {
+                max_lines,
+                max_impl_lines,
+                strategy,
+                snake_case,
+                verify,
+                pure_lines,
+                ..
+            } => {
+                assert!(max_lines.is_none());
+                assert!(max_impl_lines.is_none());
+                assert!(strategy.is_none());
+                assert!(snake_case.is_none());
+                assert!(verify.is_none());
+                assert!(pure_lines.is_none());
+            }
+            _ => panic!("Expected Split command")
+        }
+    }
+
+    #[test]
+    fn test_cli_rejects_unknown_enums() {
+        assert!(
+            QualityArgs::try_parse_from(["cargo-qual", "split", "src", "--strategy", "bogus"])
+                .is_err()
+        );
+        assert!(
+            QualityArgs::try_parse_from(["cargo-qual", "lines", "src", "--format", "yaml"])
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn test_cli_parsing_lines_with_filter_and_sort() {
+        let args = QualityArgs::parse_from([
+            "cargo-qual",
+            "lines",
+            "src",
+            "--min-lines",
+            "500",
+            "--sort",
+            "total"
+        ]);
+        match args.command {
+            Command::Lines {
+                path,
+                min_lines,
+                sort,
+                ..
+            } => {
+                assert_eq!(path, "src");
+                assert_eq!(min_lines, 500);
+                assert_eq!(sort, "total");
+            }
+            _ => panic!("Expected Lines command")
         }
     }
 }

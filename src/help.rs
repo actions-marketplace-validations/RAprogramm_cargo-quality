@@ -44,7 +44,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "{}",
         "╚══════════════════════════════════════════════════════════════════╝".fg::<Cyan>()
     )?;
-
     writeln!(out, "\n{}", "COMMANDS".fg::<Yellow>().bold())?;
     writeln!(
         out,
@@ -53,7 +52,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
             .fg::<Yellow>()
             .dimmed()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -93,7 +91,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "             {}",
         "cargo qual check --color src/".fg::<Cyan>().italic()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -122,7 +119,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "             {}",
         "cargo qual fix -a path_import".fg::<Cyan>().italic()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -140,7 +136,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "EXAMPLE:".fg::<Blue>().dimmed(),
         "cargo qual format .".fg::<Cyan>().italic()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -168,7 +163,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "EXAMPLE:".fg::<Blue>().dimmed(),
         "cargo qual fmt".fg::<Cyan>().italic()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -208,7 +202,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "             {}",
         "cargo qual diff --color --summary".fg::<Cyan>().italic()
     )?;
-
     writeln!(out, "\n  {}", "help".fg::<Green>().bold())?;
     writeln!(
         out,
@@ -221,7 +214,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "EXAMPLE:".fg::<Blue>().dimmed(),
         "cargo qual help".fg::<Cyan>().italic()
     )?;
-
     writeln!(out, "\n  {}", "setup".fg::<Green>().bold())?;
     writeln!(
         out,
@@ -240,7 +232,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "EXAMPLE:".fg::<Blue>().dimmed(),
         "cargo qual setup".fg::<Cyan>().italic()
     )?;
-
     writeln!(out, "\n  {}", "completions".fg::<Green>().bold())?;
     writeln!(
         out,
@@ -251,7 +242,7 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         out,
         "    {} {}",
         "SHELLS:".fg::<Blue>().dimmed(),
-        "bash, fish, zsh, powershell, elvish".fg::<Magenta>()
+        "bash, fish, zsh, powershell, elvish, nushell".fg::<Magenta>()
     )?;
     writeln!(
         out,
@@ -261,7 +252,131 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
             .fg::<Cyan>()
             .italic()
     )?;
-
+    writeln!(out, "\n  {}", "release".fg::<Green>().bold())?;
+    writeln!(
+        out,
+        "    {} Cut a release: local checks, version bump, commit and push",
+        "→".fg::<Blue>()
+    )?;
+    writeln!(
+        out,
+        "    {} {}",
+        "NOTE:".fg::<Blue>().dimmed(),
+        "CI then updates the changelog, tags, and publishes to crates.io".fg::<Magenta>()
+    )?;
+    writeln!(
+        out,
+        "    {} {}",
+        "USAGE:".fg::<Blue>().dimmed(),
+        "cargo qual release [patch|minor|major|X.Y.Z] [--dry-run] [--skip-checks]".fg::<Magenta>()
+    )?;
+    writeln!(
+        out,
+        "    {} {}",
+        "EXAMPLE:".fg::<Blue>().dimmed(),
+        "cargo qual release minor".fg::<Cyan>().italic()
+    )?;
+    writeln!(
+        out,
+        "\n  {} {}",
+        "mod-rs".fg::<Green>().bold(),
+        "[PATH]".fg::<Magenta>()
+    )?;
+    writeln!(
+        out,
+        "    {} Find and fix mod.rs files (modern module style)",
+        "→".fg::<Blue>()
+    )?;
+    writeln!(
+        out,
+        "    {} {}",
+        "OPTIONS:".fg::<Blue>().dimmed(),
+        "--fix".fg::<Magenta>()
+    )?;
+    writeln!(
+        out,
+        "    {} {}",
+        "EXAMPLE:".fg::<Blue>().dimmed(),
+        "cargo qual mod-rs src/".fg::<Cyan>().italic()
+    )?;
+    writeln!(
+        out,
+        "             {}",
+        "cargo qual mod-rs src/ --fix".fg::<Cyan>().italic()
+    )?;
+    writeln!(
+        out,
+        "\n  {} {}",
+        "split".fg::<Green>().bold(),
+        "[PATH]".fg::<Magenta>()
+    )?;
+    writeln!(
+        out,
+        "    {} Split large Rust files into submodules",
+        "→".fg::<Blue>()
+    )?;
+    writeln!(
+        out,
+        "    {} {}",
+        "OPTIONS:".fg::<Blue>().dimmed(),
+        concat!(
+            "--dry-run, -d | --recursive, -r | --max-lines <N> | ",
+            "--strategy <STRATEGY> | --verify=false | --pure-lines"
+        )
+        .fg::<Magenta>()
+    )?;
+    writeln!(
+        out,
+        "    {} {}",
+        "EXAMPLE:".fg::<Blue>().dimmed(),
+        "cargo qual split src/large.rs --dry-run"
+            .fg::<Cyan>()
+            .italic()
+    )?;
+    writeln!(
+        out,
+        "             {}",
+        "cargo qual split src/ --recursive --dry-run --max-lines 500"
+            .fg::<Cyan>()
+            .italic()
+    )?;
+    writeln!(
+        out,
+        "\n  {} {}",
+        "lines".fg::<Green>().bold(),
+        "[PATH]".fg::<Magenta>()
+    )?;
+    writeln!(
+        out,
+        "    {} Count pure code lines (exclude tests, docs, imports, blanks)",
+        "→".fg::<Blue>()
+    )?;
+    writeln!(
+        out,
+        "    {} {}",
+        "OPTIONS:".fg::<Blue>().dimmed(),
+        concat!(
+            "--include-tests | --include-docs | --include-imports | --include-mods | ",
+            "--include-blanks | --min-lines <N> | --sort <path|total|pure> | ",
+            "--format <text|json>"
+        )
+        .fg::<Magenta>()
+    )?;
+    writeln!(
+        out,
+        "    {} {}",
+        "EXAMPLE:".fg::<Blue>().dimmed(),
+        "cargo qual lines src/analyzers/inline_comments.rs"
+            .fg::<Cyan>()
+            .italic()
+    )?;
+    writeln!(
+        out,
+        "             {}",
+        "cargo qual lines src/ --include-tests --include-docs --format json"
+            .fg::<Cyan>()
+            .italic()
+    )?;
     writeln!(out, "\n{}", "ANALYZERS".fg::<Yellow>().bold())?;
     writeln!(
         out,
@@ -270,7 +385,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
             .fg::<Yellow>()
             .dimmed()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -287,7 +401,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "    {} Suggests importing functions instead",
         "•".fg::<Blue>()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -304,7 +417,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "    {} Suggests using named arguments for clarity",
         "•".fg::<Blue>()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -326,7 +438,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "    {} Shown as summary note in diff output",
         "•".fg::<Blue>()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -353,7 +464,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "    {} Use: cargo qual check -a inline_comments",
         "•".fg::<Blue>()
     )?;
-
     writeln!(out, "\n{}", "WORKFLOW".fg::<Yellow>().bold())?;
     writeln!(
         out,
@@ -362,7 +472,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
             .fg::<Yellow>()
             .dimmed()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -374,7 +483,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "     {}",
         "cargo qual check src/".fg::<Cyan>().italic()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -386,7 +494,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "     {}",
         "cargo qual fix --dry-run".fg::<Cyan>().italic()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -394,7 +501,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "Apply fixes".fg::<Green>()
     )?;
     writeln!(out, "     {}", "cargo qual fix".fg::<Cyan>().italic())?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -402,7 +508,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "Format code".fg::<Green>()
     )?;
     writeln!(out, "     {}", "cargo qual fmt".fg::<Cyan>().italic())?;
-
     writeln!(out, "\n{}", "PROJECT INFO".fg::<Yellow>().bold())?;
     writeln!(
         out,
@@ -411,7 +516,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
             .fg::<Yellow>()
             .dimmed()
     )?;
-
     writeln!(
         out,
         "\n  {} {}",
@@ -433,7 +537,6 @@ fn write_help(out: &mut impl Write) -> io::Result<()> {
         "Author:".fg::<Blue>(),
         "RAprogramm".fg::<Magenta>()
     )?;
-
     writeln!(
         out,
         "\n{}",
